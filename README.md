@@ -14,8 +14,7 @@ A Streamlit-based group expense management application for tracking shared expen
 - Debt simplification and settlement recommendations
 - Settlement recording
 - Transaction history with expense details, participants, shares, and receipt item allocations
-- PostgreSQL-backed persistent storage
-- Modular Python architecture with separate UI pages, services, database code, and utilities
+- PostgreSQL-backed persistent storage  
 
 ## Tech Stack
 
@@ -187,40 +186,3 @@ Positive balance means the user should receive money. Negative balance means the
 
 The app separates users into debtors and creditors, then generates a reduced list of settlement payments while preserving the final net balances.
 
-## Security Notes
-
-- Secrets are loaded from environment variables.
-- Google OAuth credentials are not stored in source code.
-- Gemini API keys are not stored in source code.
-- Database credentials are not stored in source code.
-- Group access is checked in the service layer.
-- Database operations use parameterized queries.
-
-## GitHub Upload Notes
-
-Upload these files and folders:
-
-```text
-app.py
-oauth_callback_server.py
-requirements.txt
-README.md
-.env.example
-.gitignore
-.streamlit/
-database/
-pages/
-services/
-tests/
-utils/
-```
-
-Do not upload:
-
-```text
-.env
-.oauth_states.json
-__pycache__/
-.pytest_cache/
-*.log
-```
