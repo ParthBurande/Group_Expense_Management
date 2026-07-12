@@ -1,0 +1,6 @@
+.env
+__pycache__/
+.pytest_cache/
+*.pyc
+.streamlit/secrets.toml
+.oauth_states.json
