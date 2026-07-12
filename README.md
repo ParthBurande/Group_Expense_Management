@@ -1,39 +1,55 @@
-# Splitwise Streamlit
+# Group Expense Management
 
-A Python + Streamlit rebuild of the original React/Vite + Node/Express Splitwise OCR app. It keeps the original PostgreSQL schema and cents-based money logic while moving the interface and service layer into Python modules.
+A Streamlit-based group expense management application for tracking shared expenses, scanning receipts, splitting bills at item level, calculating balances, and simplifying settlements between group members.
 
 ## Features
 
-- Google OAuth login with user records stored in the existing `users` table.
-- Group creation, member lookup by email, group member authorization, and group details.
-- Manual equal-split expense creation.
-- Gemini Vision receipt OCR with editable receipt review before saving.
-- Item-level receipt splitting by assigning each item to one or more members.
-- Balance calculation using the original `paid - owed` model.
-- Debt simplification with creditor/debtor matching.
-- Pending settlement recommendations and settlement recording.
-- Transaction history, detail view, receipt item allocations, settlement snapshots, and delete support.
-- Pytest coverage for money splitting, validation, receipt parsing, and debt simplification.
+- Google OAuth login
+- Group creation and member management
+- Manual expense entry with equal splitting
+- Receipt image upload and OCR using Gemini Vision
+- Editable receipt review before saving expenses
+- Item-level bill splitting with participant assignment
+- Group-wise balance calculation
+- Debt simplification and settlement recommendations
+- Settlement recording
+- Transaction history with expense details, participants, shares, and receipt item allocations
+- PostgreSQL-backed persistent storage
+- Modular Python architecture with separate UI pages, services, database code, and utilities
 
-## Technology Stack
+## Tech Stack
 
 - Python 3.11+
 - Streamlit
 - PostgreSQL
-- SQLAlchemy with `psycopg`
-- Google OAuth via Authlib
-- Gemini API via `google-genai`
-- Pandas for tabular displays
-- Pytest
+- Google OAuth
+- Gemini API / Gemini Vision
 
 ## Folder Structure
 
 ```text
 splitwise-streamlit/
 |-- app.py
+|-- oauth_callback_server.py
 |-- pages/
+|   |-- dashboard.py
+|   |-- groups.py
+|   |-- group_details.py
+|   |-- add_expense.py
+|   |-- receipt_scanner.py
+|   |-- settlements.py
+|   `-- transaction_history.py
 |-- services/
+|   |-- auth_service.py
+|   |-- group_service.py
+|   |-- expense_service.py
+|   |-- receipt_service.py
+|   |-- settlement_service.py
+|   `-- debt_simplification_service.py
 |-- database/
+|   |-- connection.py
+|   |-- models.py
+|   `-- initialization.py
 |-- utils/
 |-- tests/
 |-- requirements.txt
@@ -44,13 +60,13 @@ splitwise-streamlit/
 
 ## Setup
 
-Create and activate a virtual environment:
+Create a virtual environment:
 
 ```bash
 python -m venv .venv
 ```
 
-Windows activation:
+Activate it on Windows:
 
 ```powershell
 .venv\Scripts\Activate.ps1
@@ -62,97 +78,149 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` and fill in real values. Do not commit `.env`.
+## Environment Variables
 
-If you already have the original Node backend configured, you can copy `../backend/.env` into this folder and add:
+Create a `.env` file from the example file:
+
+```powershell
+copy .env.example .env
+```
+
+Fill in the required values:
 
 ```env
+DATABASE_URL=postgresql://postgres:password@localhost:5432/splitwise
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
 GOOGLE_REDIRECT_URI=http://localhost:4000/auth/google/callback
 STREAMLIT_FRONTEND_URL=http://localhost:5173
 OAUTH_CALLBACK_PORT=4000
-APP_SECRET_KEY=replace-with-a-random-local-secret
-ALLOW_DEV_LOGIN=true
-```
-
-## PostgreSQL
-
-This app is designed to reuse the original database safely. It uses the same tables: `users`, `groups`, `group_members`, `expenses`, `expense_splits`, `expense_items`, `expense_item_participants`, `receipts`, and `receipt_items`.
-
-Set:
-
-```env
-DATABASE_URL=postgresql+psycopg://postgres:password@localhost:5432/splitwise
-```
-
-On startup, `database.initialization.initialize_database()` creates missing compatible tables/extensions only. It does not drop existing data.
-
-## Google OAuth
-
-Create OAuth credentials in Google Cloud Console and add the redirect URI used by Streamlit. This matches the original backend callback URL:
-
-```env
-GOOGLE_CLIENT_ID=...
-GOOGLE_CLIENT_SECRET=...
-GOOGLE_REDIRECT_URI=http://localhost:4000/auth/google/callback
-```
-
-The OAuth callback is handled in `app.py` from Streamlit query parameters, then `services/auth_service.py` upserts the user into PostgreSQL using the same `google_id`, `email`, `name`, and `avatar_url` behavior as the original app.
-
-Because Google already trusts the original backend-style URL, `oauth_callback_server.py` listens at `http://localhost:4000/auth/google/callback` and redirects the browser back to Streamlit at `http://localhost:5173` with the OAuth query parameters intact. This avoids loading Streamlit from a nested callback path.
-
-For local demos only, you may set `ALLOW_DEV_LOGIN=true` to enable a clearly labeled local login expander.
-
-## Gemini OCR
-
-Set:
-
-```env
-GEMINI_API_KEY=...
+GEMINI_API_KEY=your-gemini-api-key
 GEMINI_MODEL=gemini-2.5-flash
+APP_SECRET_KEY=replace-with-a-random-secret
 ```
 
-The receipt scanner accepts JPEG, PNG, and WebP images, sends them to Gemini, parses JSON, normalizes rupee values to cents, and lets the user edit every item before saving. OCR output is not saved automatically.
+Do not commit `.env` to GitHub.
 
-## Run
+## Database
 
-Terminal 1, start the OAuth callback bridge:
+The application uses PostgreSQL for persistent storage.
+
+Main entities include:
+
+- Users
+- Groups
+- Group members
+- Expenses
+- Expense splits
+- Receipt items
+- Item participant allocations
+- Settlement snapshots
+
+On startup, the app checks and creates required database tables if they are missing. Existing data is not deleted.
+
+## Google OAuth Setup
+
+In Google Cloud Console, add this authorized redirect URI:
+
+```text
+http://localhost:4000/auth/google/callback
+```
+
+The app uses a small local OAuth callback bridge:
+
+```text
+oauth_callback_server.py
+```
+
+It receives the Google callback on port `4000` and redirects the browser back to the Streamlit app on port `5173`.
+
+## Running The App
+
+Open two terminals in the project folder.
+
+Terminal 1:
 
 ```bash
 python oauth_callback_server.py
 ```
 
-Terminal 2, start the Streamlit app:
-
-```bash
-streamlit run app.py
-```
-
-On Windows, if `streamlit` is not on your `PATH`, use:
+Terminal 2:
 
 ```bash
 python -m streamlit run app.py
 ```
 
-The included `.streamlit/config.toml` runs Streamlit on `http://localhost:5173`, matching the original frontend port. The callback bridge runs on `http://localhost:4000`, matching the original backend OAuth callback port.
+Then open:
 
-## Test
-
-```bash
-pytest
+```text
+http://localhost:5173
 ```
 
-## Architecture Decisions
+## Running Tests
 
-- The app is intentionally modular. Streamlit pages own UI only; services own business logic and database behavior.
-- Money is stored and calculated as integer cents to avoid floating-point errors.
-- The original debt simplification algorithm was translated directly: sort debtors and creditors by amount, then greedily match payments.
-- The original receipt flow is preserved conceptually: OCR extracts structured items, users review the result, then item participant assignments generate expense splits.
-- Authorization is checked in service functions with `require_group_member`, not only in the UI.
-- Database initialization is non-destructive, unlike the original full schema script that drops tables.
+```bash
+python -m pytest
+```
 
-## Differences From The Original Version
+## Core Logic
 
-- React, Vite, Node.js, Express, Passport, and browser cookies are replaced by Streamlit, Python services, Authlib, and `st.session_state`.
-- Streamlit reruns are handled with forms, session state, and explicit save buttons to avoid duplicate inserts.
-- Settlement history is represented as settlement payment transactions using the existing expense tables, because the original schema does not have a dedicated settlements table.
-- The original backend had a local EasyOCR fallback. This Streamlit version focuses on Gemini Vision; failed OCR is shown as a recoverable UI error.
+### Expense Splitting
+
+Expenses are stored in integer cents to avoid floating-point precision errors. For equal splits, any remainder cents are distributed predictably across participants.
+
+### Item-Level Splitting
+
+Receipt items can be assigned to one or more participants. Each item is split among the selected participants, and all item-level shares are combined to produce each person's final share in the expense.
+
+### Balance Calculation
+
+For each group member:
+
+```text
+net balance = total amount paid - total amount owed
+```
+
+Positive balance means the user should receive money. Negative balance means the user owes money.
+
+### Debt Simplification
+
+The app separates users into debtors and creditors, then generates a reduced list of settlement payments while preserving the final net balances.
+
+## Security Notes
+
+- Secrets are loaded from environment variables.
+- Google OAuth credentials are not stored in source code.
+- Gemini API keys are not stored in source code.
+- Database credentials are not stored in source code.
+- Group access is checked in the service layer.
+- Database operations use parameterized queries.
+
+## GitHub Upload Notes
+
+Upload these files and folders:
+
+```text
+app.py
+oauth_callback_server.py
+requirements.txt
+README.md
+.env.example
+.gitignore
+.streamlit/
+database/
+pages/
+services/
+tests/
+utils/
+```
+
+Do not upload:
+
+```text
+.env
+.oauth_states.json
+__pycache__/
+.pytest_cache/
+*.log
+```
